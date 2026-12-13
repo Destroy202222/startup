@@ -7,36 +7,40 @@
 <style>
   :root{--bg:#f5f6f8;--card:#fff;--text:#1d2129;--muted:#6b7280;--accent:#4f46e5;--border:#e3e5ea}
   @media (prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1d2026;--text:#eceef2;--muted:#9aa1ad;--accent:#818cf8;--border:#2e323b}}
-  *{box-sizing:border-box}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
-  .wrap{max-width:1100px;margin:0 auto;padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
-  @media(max-width:860px){.wrap{grid-template-columns:1fr}}
-  h1{grid-column:1/-1;margin:0;font-size:22px}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px;margin-bottom:16px}
+  .wrap{max-width:1100px;margin:0 auto;padding:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:860px){.wrap{grid-template-columns:1fr}.sticky{position:static!important}}
+  h1{grid-column:1/-1;margin:0;font-size:20px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px}
   h2{font-size:15px;margin:0 0 10px}
-  .drop{border:2px dashed var(--border);border-radius:10px;padding:22px;text-align:center;color:var(--muted);cursor:pointer}
-  .drop.over{border-color:var(--accent);color:var(--accent)}
-  .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:12px}
+  /* Выбор файлов: видимый label со вставленным input — самый надёжный вариант для телефонов */
+  .pick{position:relative;display:block;border:2px dashed var(--border);border-radius:10px;padding:22px 12px;text-align:center;color:var(--text);background:var(--bg);font-weight:600}
+  .pick.over{border-color:var(--accent)}
+  .pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:0}
+  .pick small{display:block;font-weight:400;color:var(--muted);margin-top:4px}
+  .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;margin-top:12px}
   .th{position:relative;border:1px solid var(--border);border-radius:8px;overflow:hidden;aspect-ratio:1}
   .th img{width:100%;height:100%;object-fit:cover;display:block}
-  .th .n{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;padding:1px 6px;border-radius:10px}
-  .th .ctl{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;background:rgba(0,0,0,.55)}
-  .th .ctl button{background:none;border:0;color:#fff;padding:3px 7px;cursor:pointer;font-size:13px}
-  textarea,select,input[type=password]{width:100%;border:1px solid var(--border);border-radius:8px;padding:9px;background:var(--bg);color:var(--text);font:inherit}
-  textarea{min-height:200px;resize:vertical}
-  label{font-size:13px;color:var(--muted);display:block;margin-bottom:5px}
+  .th .n{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.7);color:#fff;font-size:11px;padding:1px 6px;border-radius:10px}
+  .th .ctl{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;background:rgba(0,0,0,.6)}
+  .th .ctl button{background:none;border:0;color:#fff;padding:7px 9px;font-size:15px}
+  textarea,select,input[type=password]{width:100%;border:1px solid var(--border);border-radius:8px;padding:11px;background:var(--bg);color:var(--text);font:inherit;font-size:16px}
+  textarea{min-height:180px;resize:vertical}
+  label.l{font-size:13px;color:var(--muted);display:block;margin-bottom:5px}
   .field{margin-bottom:12px}
-  button.main{width:100%;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:14px;font:inherit;font-size:16px;font-weight:600;cursor:pointer}
-  button.main:disabled{opacity:.5;cursor:not-allowed}
-  button.ghost{background:transparent;color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font:inherit;cursor:pointer}
+  button.main{width:100%;background:var(--accent);color:#fff;border:0;border-radius:10px;padding:15px;font:inherit;font-size:16px;font-weight:600}
+  button.main:disabled{opacity:.5}
+  button.sec{width:100%;margin-top:8px;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:10px;padding:13px;font:inherit;font-size:15px}
+  button.sec:disabled{opacity:.5}
   canvas{width:100%;background:#000;border-radius:10px;display:block}
   progress{width:100%;height:10px;margin-top:10px}
   .status{font-size:13px;color:var(--muted);margin-top:8px;min-height:18px}
   .hint{font-size:12px;color:var(--muted);line-height:1.5;margin-top:6px}
   video{width:100%;margin-top:12px;border-radius:10px;display:none}
-  .row{display:flex;gap:8px;margin-top:10px}
-  .sticky{position:sticky;top:20px;align-self:start}
+  .sticky{position:sticky;top:16px;align-self:start}
   #keyBox{display:none}
+  .warn{background:rgba(234,179,8,.12);border:1px solid rgba(234,179,8,.4);border-radius:8px;padding:8px 10px;font-size:12px;line-height:1.5;margin-top:8px;display:none}
 </style>
 </head>
 <body>
@@ -46,30 +50,35 @@
   <div>
     <div class="card">
       <h2>1. Картинки</h2>
-      <div class="drop" id="drop">Нажмите или перетащите сюда картинки (можно сразу несколько)</div>
-      <input type="file" id="files" accept="image/*" multiple hidden>
+      <label class="pick" id="drop">
+        📷 Выбрать картинки из галереи
+        <small>Можно отметить сразу несколько</small>
+        <input type="file" id="files" accept="image/*" multiple>
+      </label>
+      <div class="status" id="fileStatus"></div>
       <div class="thumbs" id="thumbs"></div>
-      <div class="hint">Порядок картинок = порядок сцен. Меняйте стрелками. Картинок столько, сколько будет сцен.</div>
+      <div class="hint">Порядок картинок = порядок сцен. Меняйте стрелками. Можно добавлять ещё картинки повторным выбором.</div>
     </div>
 
     <div class="card">
       <h2>2. Озвучка</h2>
       <div class="field">
-        <label>Голос</label>
+        <label class="l">Голос</label>
         <select id="voice"></select>
       </div>
       <div class="field" id="keyBox">
-        <label>OpenAI API-ключ (хранится только в вашем браузере, до закрытия вкладки)</label>
-        <input type="password" id="apiKey" placeholder="sk-...">
+        <label class="l">OpenAI API-ключ (хранится только в вашем браузере, до закрытия вкладки)</label>
+        <input type="password" id="apiKey" placeholder="sk-..." autocomplete="off">
       </div>
       <div class="field">
-        <label>Формат видео</label>
+        <label class="l">Формат видео</label>
         <select id="format">
-          <option value="1280x720">16:9 (YouTube)</option>
           <option value="720x1280">9:16 (Shorts / Reels / TikTok)</option>
+          <option value="1280x720">16:9 (YouTube)</option>
           <option value="1080x1080">1:1 (квадрат)</option>
         </select>
       </div>
+      <div class="warn" id="warn"></div>
     </div>
 
     <div class="card">
@@ -78,16 +87,18 @@
     </div>
 
     <button class="main" id="go">🎬 Создать видео</button>
+    <button class="sec" id="live">▶ Просто посмотреть с озвучкой (без записи файла)</button>
   </div>
 
   <div class="sticky">
     <div class="card">
-      <canvas id="cv" width="1280" height="720"></canvas>
+      <canvas id="cv" width="720" height="1280"></canvas>
       <progress id="bar" value="0" max="100" hidden></progress>
-      <div class="status" id="status">Загрузите картинки и вставьте сюжет.</div>
-      <div class="row"><button class="ghost" id="cancel" hidden>Отмена</button></div>
-      <video id="result" controls></video>
-      <div class="row"><a id="dl" style="display:none"><button class="ghost">⬇ Скачать видео</button></a></div>
+      <div class="status" id="status">Выберите картинки и вставьте сюжет.</div>
+      <button class="sec" id="cancel" hidden>Отмена</button>
+      <video id="result" controls playsinline></video>
+      <a id="dl" style="display:none"><button class="sec">⬇ Скачать видео</button></a>
+      <button class="sec" id="share" style="display:none">📤 Сохранить / поделиться</button>
       <div class="hint" id="voiceHint"></div>
     </div>
   </div>
@@ -96,59 +107,100 @@
 <script>
 const $ = s => document.querySelector(s);
 const cv = $('#cv'), ctx = cv.getContext('2d');
-let items = [];              // {img, name}
+const canCapture = !!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia);
+let items = [];   // {img:canvas, thumb:dataURL, name}
 let sysVoices = [];
-let cancelled = false, busy = false;
+let cancelled = false, busy = false, resultFile = null;
 
 /* ================= Голоса ================= */
 const OPENAI_VOICES = ['alloy','ash','coral','echo','fable','nova','onyx','sage','shimmer'];
 function loadVoices(){
-  sysVoices = speechSynthesis.getVoices();
+  try{ sysVoices = window.speechSynthesis ? speechSynthesis.getVoices() : []; }catch(e){ sysVoices = []; }
   const ru = sysVoices.filter(v => v.lang.toLowerCase().startsWith('ru'));
   const rest = sysVoices.filter(v => !ru.includes(v));
-  let html = '<optgroup label="OpenAI — качественная озвучка, звук сразу в видео (нужен ключ)">' +
+  let html = '<optgroup label="OpenAI — качественный голос, звук сразу в видео (нужен ключ)">' +
     OPENAI_VOICES.map(v => `<option value="o:${v}">OpenAI · ${v}</option>`).join('') + '</optgroup>';
-  html += '<optgroup label="Голоса браузера — бесплатно">' +
-    ru.concat(rest).map(v => `<option value="b:${v.name}">${v.name} (${v.lang})</option>`).join('') + '</optgroup>';
+  if(sysVoices.length){
+    html += '<optgroup label="Голоса телефона / браузера — бесплатно">' +
+      ru.concat(rest).map(v => `<option value="b:${v.name}">${v.name} (${v.lang})</option>`).join('') + '</optgroup>';
+  } else {
+    html += '<optgroup label="Голоса телефона"><option value="b:">Системный голос по умолчанию</option></optgroup>';
+  }
   const sel = $('#voice'), old = sel.value;
   sel.innerHTML = html;
-  if(old) sel.value = old; else if(ru.length) sel.value = 'b:' + ru[0].name;
+  if(old && [...sel.options].some(o => o.value === old)) sel.value = old;
+  else if(ru.length) sel.value = 'b:' + ru[0].name;
   updateVoiceUI();
 }
-speechSynthesis.onvoiceschanged = loadVoices; loadVoices();
+if(window.speechSynthesis){ speechSynthesis.onvoiceschanged = loadVoices; }
+loadVoices();
+[300, 1000, 2500, 5000].forEach(ms => setTimeout(loadVoices, ms));   // на телефонах голоса подгружаются с задержкой
+
 function updateVoiceUI(){
   const isO = $('#voice').value.startsWith('o:');
   $('#keyBox').style.display = isO ? 'block' : 'none';
-  $('#voiceHint').textContent = isO
-    ? 'Озвучка создаётся сервисом OpenAI и сразу записывается в видео. Ключ уходит только на api.openai.com.'
-    : 'Голос браузера нельзя записать напрямую. При создании видео браузер попросит выбрать ТЕКУЩУЮ ВКЛАДКУ и включить «Поделиться звуком вкладки» — это нужно, чтобы озвучка попала в файл (Chrome / Edge).';
+  const w = $('#warn');
+  if(isO){
+    w.style.display = 'none';
+    $('#voiceHint').textContent = 'Озвучку создаёт OpenAI, она сразу записывается в видео. Ключ уходит только на api.openai.com.';
+  } else if(!canCapture){
+    w.style.display = 'block';
+    w.textContent = 'На телефоне голос системы нельзя записать в файл: видео получится без звука. Чтобы озвучка была в файле, выберите голос OpenAI. Кнопка «Просто посмотреть с озвучкой» работает и с голосом телефона.';
+    $('#voiceHint').textContent = '';
+  } else {
+    w.style.display = 'none';
+    $('#voiceHint').textContent = 'Браузер не отдаёт голос системы в запись напрямую. При создании видео выберите ТЕКУЩУЮ ВКЛАДКУ и включите «Поделиться звуком вкладки» (Chrome / Edge на компьютере).';
+  }
 }
 $('#voice').onchange = updateVoiceUI;
 try{ $('#apiKey').value = sessionStorage.getItem('oa_key') || ''; }catch(e){}
 $('#apiKey').oninput = e => { try{ sessionStorage.setItem('oa_key', e.target.value); }catch(_){} };
 
 /* ================= Картинки ================= */
-const drop = $('#drop'), fileInput = $('#files');
-drop.onclick = () => fileInput.click();
-fileInput.onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+const fileInput = $('#files'), drop = $('#drop');
+fileInput.addEventListener('change', async e => {
+  const list = [...e.target.files];
+  e.target.value = '';
+  await addFiles(list);
+});
 ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
 ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
-drop.addEventListener('drop', e => addFiles(e.dataTransfer.files));
+drop.addEventListener('drop', e => addFiles([...e.dataTransfer.files]));
 
-async function addFiles(list){
-  const files = [...list].filter(f => f.type.startsWith('image/'))
-    .sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
-  for(const f of files){
-    const img = await new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = URL.createObjectURL(f); });
-    if(img) items.push({img, name:f.name});
+async function loadImage(file){
+  let src;
+  try{ src = await createImageBitmap(file); }
+  catch(e){
+    src = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = URL.createObjectURL(file); });
   }
+  const w = src.width || src.naturalWidth, h = src.height || src.naturalHeight;
+  const k = Math.min(1, 1920 / Math.max(w, h));                 // уменьшаем большие фото, чтобы телефон не падал
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  const t = document.createElement('canvas'), tk = 200 / Math.max(c.width, c.height);
+  t.width = Math.max(1, Math.round(c.width * tk)); t.height = Math.max(1, Math.round(c.height * tk));
+  t.getContext('2d').drawImage(c, 0, 0, t.width, t.height);
+  if(src.close) src.close();
+  return {img: c, thumb: t.toDataURL('image/jpeg', .7), name: file.name};
+}
+async function addFiles(list){
+  list = list.filter(f => (f.type || '').startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name))
+             .sort((a,b) => a.name.localeCompare(b.name, undefined, {numeric:true}));
+  if(!list.length){ $('#fileStatus').textContent = 'Картинки не выбраны.'; return; }
+  let ok = 0, fail = 0;
+  for(let i = 0; i < list.length; i++){
+    $('#fileStatus').textContent = `Загружаю ${i+1} из ${list.length}…`;
+    try{ items.push(await loadImage(list[i])); ok++; }catch(e){ fail++; }
+  }
+  $('#fileStatus').textContent = `Добавлено: ${ok}` + (fail ? `. Не удалось прочитать: ${fail} (формат не поддерживается браузером).` : '.');
   renderThumbs(); drawIdle();
 }
 function renderThumbs(){
   const box = $('#thumbs'); box.innerHTML = '';
   items.forEach((it,i) => {
     const d = document.createElement('div'); d.className = 'th';
-    d.innerHTML = `<img src="${it.img.src}" alt=""><span class="n">${i+1}</span>
+    d.innerHTML = `<img src="${it.thumb}" alt=""><span class="n">${i+1}</span>
       <div class="ctl"><button data-a="l">←</button><button data-a="x">✕</button><button data-a="r">→</button></div>`;
     d.querySelector('[data-a=l]').onclick = () => { if(i>0){ [items[i-1],items[i]] = [items[i],items[i-1]]; renderThumbs(); } };
     d.querySelector('[data-a=r]').onclick = () => { if(i<items.length-1){ [items[i+1],items[i]] = [items[i],items[i+1]]; renderThumbs(); } };
@@ -198,10 +250,10 @@ function wrapText(text, maxW){
 }
 function drawSubtitle(text){
   if(!text) return;
-  const W = cv.width, H = cv.height, fs = Math.round(Math.min(W,H) * 0.045);
+  const W = cv.width, H = cv.height, fs = Math.round(Math.min(W,H) * 0.05);
   ctx.font = `600 ${fs}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  const lines = wrapText(text, W * 0.86), lh = fs * 1.3, bh = lines.length * lh + fs * 0.6, y0 = H - bh - H * 0.05;
-  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(W * 0.05, y0, W * 0.9, bh);
+  const lines = wrapText(text, W * 0.88), lh = fs * 1.3, bh = lines.length * lh + fs * 0.6, y0 = H - bh - H * 0.05;
+  ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(W * 0.04, y0, W * 0.92, bh);
   ctx.fillStyle = '#fff'; lines.forEach((l,i) => ctx.fillText(l, W/2, y0 + fs*0.3 + lh*(i+.5)));
 }
 function subtitleAt(text, p){
@@ -218,7 +270,7 @@ function drawIdle(){
   else { ctx.fillStyle = '#888'; ctx.font = '28px system-ui'; ctx.textAlign = 'center'; ctx.fillText('Здесь появится видео', cv.width/2, cv.height/2); }
 }
 
-/* ================= Озвучка OpenAI ================= */
+/* ================= OpenAI TTS ================= */
 async function openaiTTS(text, voice, key){
   const r = await fetch('https://api.openai.com/v1/audio/speech', {
     method:'POST',
@@ -236,117 +288,140 @@ async function openaiTTS(text, voice, key){
 function playScene({i, text, prev, audioBuf, audioCtx, dest, sysVoiceName, estDur}){
   return new Promise(resolve => {
     const t0 = performance.now();
-    let dur = audioBuf ? audioBuf.duration + 0.6 : estDur;
+    const dur = audioBuf ? audioBuf.duration + 0.6 : estDur;
     let speechDone = !!audioBuf;
     if(audioBuf){
       const src = audioCtx.createBufferSource(); src.buffer = audioBuf;
-      src.connect(dest); src.connect(audioCtx.destination); src.start();
-    } else {
+      if(dest) src.connect(dest);
+      src.connect(audioCtx.destination); src.start();
+    } else if(window.speechSynthesis){
       const u = new SpeechSynthesisUtterance(text);
       const v = sysVoices.find(v => v.name === sysVoiceName);
       if(v){ u.voice = v; u.lang = v.lang; } else u.lang = 'ru-RU';
       u.onend = u.onerror = () => speechDone = true;
       speechSynthesis.speak(u);
-    }
+    } else speechDone = true;
     (function frame(){
       const t = (performance.now() - t0) / 1000;
-      if(cancelled){ speechSynthesis.cancel(); return resolve(); }
+      if(cancelled){ if(window.speechSynthesis) speechSynthesis.cancel(); return resolve(); }
       const p = Math.min(1, t / dur);
       ctx.fillStyle = '#000'; ctx.fillRect(0,0,cv.width,cv.height);
       if(prev && t < 0.6) drawCover(prev, 1, i-1, 1);
       drawCover(items[i].img, p, i, prev ? Math.min(1, t/0.6) : 1);
       drawSubtitle(subtitleAt(text, p));
       const end = audioBuf ? t >= dur : (speechDone && t >= 1.5) || t > estDur * 2 + 8;
-      if(end){ speechSynthesis.cancel(); return setTimeout(resolve, audioBuf ? 0 : 400); }
+      if(end){ if(window.speechSynthesis) speechSynthesis.cancel(); return setTimeout(resolve, audioBuf ? 0 : 400); }
       requestAnimationFrame(frame);
     })();
   });
 }
 
-/* ================= Главная кнопка ================= */
+/* ================= Запуск ================= */
 function setProgress(v, msg){ $('#bar').value = v; if(msg) $('#status').textContent = msg; }
 function lock(on){
-  busy = on; $('#go').disabled = on; $('#cancel').hidden = !on; $('#bar').hidden = !on;
+  busy = on; $('#go').disabled = on; $('#live').disabled = on;
+  $('#cancel').hidden = !on; $('#bar').hidden = !on;
 }
-$('#cancel').onclick = () => { cancelled = true; speechSynthesis.cancel(); };
+$('#cancel').onclick = () => { cancelled = true; if(window.speechSynthesis) speechSynthesis.cancel(); };
 
-$('#go').onclick = async () => {
+async function run(record){
   const story = $('#story').value.trim();
-  if(!items.length) return alert('Сначала загрузите хотя бы одну картинку.');
+  if(!items.length) return alert('Сначала выберите хотя бы одну картинку.');
   if(!story) return alert('Вставьте сюжет.');
   const voiceVal = $('#voice').value, useOpenAI = voiceVal.startsWith('o:');
   const key = $('#apiKey').value.trim();
-  if(useOpenAI && !key) return alert('Введите OpenAI API-ключ или выберите голос браузера.');
+  if(useOpenAI && !key) return alert('Введите OpenAI API-ключ или выберите голос телефона.');
+  if(record && !(cv.captureStream && window.MediaRecorder)) return alert('Этот браузер не умеет записывать видео. Попробуйте Chrome или Safari последней версии, либо кнопку «Просто посмотреть».');
 
-  cancelled = false;
-  $('#result').style.display = 'none'; $('#dl').style.display = 'none';
+  cancelled = false; resultFile = null;
+  $('#result').style.display = 'none'; $('#dl').style.display = 'none'; $('#share').style.display = 'none';
 
-  // Захват звука вкладки нужно запрашивать сразу по клику
-  let displayStream = null, audioCtx = null, dest = null;
-  if(!useOpenAI){
-    try{
-      displayStream = await navigator.mediaDevices.getDisplayMedia({video:true, audio:true, preferCurrentTab:true, selfBrowserSurface:'include'});
-      if(!displayStream.getAudioTracks().length) alert('Звук вкладки не включён — видео получится без озвучки. Повторите и отметьте «Поделиться звуком вкладки».');
-    }catch(e){ if(!confirm('Не удалось захватить звук вкладки. Продолжить без звука в файле? (озвучку вы всё равно услышите)')) return; }
+  // Захват звука вкладки (только компьютер) — нужно запрашивать сразу по клику
+  let displayStream = null;
+  if(record && !useOpenAI){
+    if(canCapture){
+      try{
+        displayStream = await navigator.mediaDevices.getDisplayMedia({video:true, audio:true, preferCurrentTab:true, selfBrowserSurface:'include'});
+        if(!displayStream.getAudioTracks().length) alert('Звук вкладки не включён: видео получится без озвучки. Повторите и отметьте «Поделиться звуком вкладки».');
+      }catch(e){ if(!confirm('Не удалось захватить звук вкладки. Продолжить без звука в файле?')) return; }
+    } else if(!confirm('На телефоне голос системы не записывается в файл — видео получится без звука. Продолжить? (Для видео со звуком выберите голос OpenAI.)')) return;
   }
 
   lock(true);
+  let audioCtx = null, wake = null;
+  try{ if(navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); }catch(_){}
   try{
-    const scenes = splitStory(story, items.length);
-    const n = scenes.length;
-    let buffers = new Array(n).fill(null);
+    const scenes = splitStory(story, items.length), n = scenes.length;
+    const buffers = new Array(n).fill(null);
+    let dest = null;
 
     if(useOpenAI){
-      audioCtx = new AudioContext();
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      await audioCtx.resume();
       dest = audioCtx.createMediaStreamDestination();
       for(let i = 0; i < n; i++){
         setProgress(Math.round(i / n * 40), `Озвучиваю сцену ${i+1} из ${n}…`);
         const ab = await openaiTTS(scenes[i].slice(0, 4000), voiceVal.slice(2), key);
-        buffers[i] = await audioCtx.decodeAudioData(ab);
+        buffers[i] = await new Promise((res, rej) => audioCtx.decodeAudioData(ab, res, rej));
         if(cancelled) throw new Error('cancel');
       }
     }
 
-    // Поток записи
-    const stream = cv.captureStream(30);
-    if(useOpenAI) stream.addTrack(dest.stream.getAudioTracks()[0]);
-    else if(displayStream && displayStream.getAudioTracks().length) stream.addTrack(displayStream.getAudioTracks()[0]);
-
-    const mimes = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
-    const mime = mimes.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m));
-    const rec = new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: 5e6});
-    const chunks = [];
-    rec.ondataavailable = e => e.data.size && chunks.push(e.data);
-    const stopped = new Promise(r => rec.onstop = r);
-    rec.start(200);
+    let rec = null, mime = '', stopped = null; const chunks = [];
+    if(record){
+      const stream = cv.captureStream(30);
+      if(useOpenAI) stream.addTrack(dest.stream.getAudioTracks()[0]);
+      else if(displayStream && displayStream.getAudioTracks().length) stream.addTrack(displayStream.getAudioTracks()[0]);
+      const mimes = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+      mime = mimes.find(m => MediaRecorder.isTypeSupported(m)) || '';
+      rec = new MediaRecorder(stream, mime ? {mimeType: mime, videoBitsPerSecond: 4e6} : {});
+      mime = rec.mimeType || mime || 'video/webm';
+      rec.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
+      stopped = new Promise(r => rec.onstop = r);
+      rec.start(200);
+    }
 
     const sysVoiceName = useOpenAI ? null : voiceVal.slice(2);
+    const base = useOpenAI ? 40 : 0, span = useOpenAI ? 60 : 100;
     for(let i = 0; i < n && !cancelled; i++){
-      setProgress(40 * useOpenAI + Math.round((i / n) * (useOpenAI ? 60 : 100)), `Записываю сцену ${i+1} из ${n}…`);
+      setProgress(base + Math.round(i / n * span), `${record ? 'Записываю' : 'Показываю'} сцену ${i+1} из ${n}…`);
       const words = scenes[i].split(/\s+/).length;
       await playScene({i, text:scenes[i], prev: i ? items[i-1].img : null,
         audioBuf: buffers[i], audioCtx, dest, sysVoiceName, estDur: Math.max(3, words / 2.3)});
     }
     await new Promise(r => setTimeout(r, 300));
-    rec.stop(); await stopped;
-    if(displayStream) displayStream.getTracks().forEach(t => t.stop());
-    if(audioCtx) audioCtx.close();
-    if(cancelled) throw new Error('cancel');
 
-    const ext = mime.startsWith('video/mp4') ? 'mp4' : 'webm';
-    const blob = new Blob(chunks, {type: mime.split(';')[0]});
-    const url = URL.createObjectURL(blob);
-    const v = $('#result'); v.src = url; v.style.display = 'block';
-    const dl = $('#dl'); dl.href = url; dl.download = `video.${ext}`; dl.style.display = 'inline-block';
-    let note = '';
-    if(n < items.length) note = ` (сюжет короткий: использовано ${n} из ${items.length} картинок)`;
-    setProgress(100, `Видео готово${note}.`);
+    if(record){
+      rec.stop(); await stopped;
+      if(cancelled) throw new Error('cancel');
+      const base_mime = mime.split(';')[0];
+      const ext = base_mime.includes('mp4') ? 'mp4' : 'webm';
+      const blob = new Blob(chunks, {type: base_mime});
+      const url = URL.createObjectURL(blob);
+      const v = $('#result'); v.src = url; v.style.display = 'block';
+      const dl = $('#dl'); dl.href = url; dl.download = `video.${ext}`; dl.style.display = 'block';
+      try{
+        resultFile = new File([blob], `video.${ext}`, {type: base_mime});
+        if(navigator.canShare && navigator.canShare({files:[resultFile]})) $('#share').style.display = 'block';
+      }catch(_){}
+      let note = n < items.length ? ` Сюжет короткий: использовано ${n} из ${items.length} картинок.` : '';
+      if(!useOpenAI && !(displayStream && displayStream.getAudioTracks().length)) note += ' В файле нет звука (голос системы).';
+      setProgress(100, 'Видео готово.' + note);
+    } else if(cancelled) throw new Error('cancel');
+    else setProgress(100, 'Просмотр завершён.');
   }catch(e){
-    if(displayStream) displayStream.getTracks().forEach(t => t.stop());
     $('#status').textContent = e.message === 'cancel' ? 'Отменено.' : 'Ошибка: ' + e.message;
   }finally{
+    if(displayStream) displayStream.getTracks().forEach(t => t.stop());
+    if(audioCtx) try{ audioCtx.close(); }catch(_){}
+    if(wake) try{ wake.release(); }catch(_){}
     lock(false); drawIdle();
   }
+}
+$('#go').onclick = () => run(true);
+$('#live').onclick = () => run(false);
+$('#share').onclick = async () => {
+  try{ await navigator.share({files:[resultFile], title:'Моё видео'}); }catch(_){}
 };
 
 applyFormat();
