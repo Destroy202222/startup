@@ -2,31 +2,293 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>StartUp — Brawl Stars</title>
-<script src="https://telegram.org/js/telegram-web-app.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.0/dist/tesseract.min.js"></script>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet"> 
-<link rel="stylesheet" href="style.css">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Видеоконструктор: картинки + сюжет + озвучка</title>
+<style>
+  :root{--bg:#f5f6f8;--card:#fff;--text:#1d2129;--muted:#6b7280;--accent:#4f46e5;--border:#e3e5ea}
+  @media (prefers-color-scheme:dark){:root{--bg:#14161a;--card:#1d2026;--text:#eceef2;--muted:#9aa1ad;--accent:#818cf8;--border:#2e323b}}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  .wrap{max-width:1200px;margin:0 auto;padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  @media(max-width:860px){.wrap{grid-template-columns:1fr}}
+  h1{grid-column:1/-1;margin:0;font-size:22px}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:16px}
+  .scene{border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:12px;display:grid;grid-template-columns:110px 1fr;gap:12px}
+  .thumb{width:110px;height:80px;border-radius:8px;background:var(--bg);border:1px dashed var(--border);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;text-align:center;cursor:pointer;overflow:hidden}
+  .thumb img{width:100%;height:100%;object-fit:cover}
+  textarea{width:100%;min-height:80px;resize:vertical;border:1px solid var(--border);border-radius:8px;padding:8px;background:var(--bg);color:var(--text);font:inherit}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+  button{background:var(--accent);color:#fff;border:0;border-radius:8px;padding:9px 14px;font:inherit;cursor:pointer}
+  button.ghost{background:transparent;color:var(--text);border:1px solid var(--border)}
+  button:disabled{opacity:.5;cursor:not-allowed}
+  label{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+  select,input[type=range]{width:100%}
+  select{padding:7px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text)}
+  canvas{width:100%;background:#000;border-radius:10px;display:block}
+  .settings{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .status{font-size:13px;color:var(--muted);margin-top:10px;min-height:18px}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.5}
+  video{width:100%;margin-top:12px;border-radius:10px;display:none}
+  .preview{position:sticky;top:20px;align-self:start}
+</style>
 </head>
 <body>
-<div class="bgc">
-  <img class="bgc-l" src="https://i.ibb.co/99dK8DVf/IMG-2192.webp" alt="">
-  <img class="bgc-r" src="https://i.ibb.co/N68hzCRp/IMG-2191.webp" alt="">
+<div class="wrap">
+  <h1>🎬 Видеоконструктор: картинки + сюжет + озвучка</h1>
+
+  <div>
+    <div class="card">
+      <div class="settings">
+        <label>Голос
+          <select id="voice"></select>
+        </label>
+        <label>Формат
+          <select id="format">
+            <option value="1280x720">16:9 (YouTube)</option>
+            <option value="720x1280">9:16 (Shorts / Reels)</option>
+            <option value="1080x1080">1:1 (квадрат)</option>
+          </select>
+        </label>
+        <label>Скорость речи: <span id="rateVal">1.0</span>
+          <input type="range" id="rate" min="0.6" max="1.5" step="0.1" value="1">
+        </label>
+        <label>Субтитры
+          <select id="subs"><option value="1">Показывать</option><option value="0">Скрыть</option></select>
+        </label>
+      </div>
+      <div id="scenes"></div>
+      <div class="row">
+        <button class="ghost" id="addScene">+ Добавить сцену</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="preview">
+    <div class="card">
+      <canvas id="cv" width="1280" height="720"></canvas>
+      <div class="row">
+        <button id="playBtn">▶ Предпросмотр</button>
+        <button id="recBtn" class="ghost">⏺ Записать видео</button>
+        <button id="stopBtn" class="ghost" disabled>⏹ Стоп</button>
+      </div>
+      <div class="row">
+        <label style="flex-direction:row;align-items:center;gap:6px">
+          <input type="checkbox" id="withAudio"> Записать со звуком (захват вкладки)
+        </label>
+      </div>
+      <div class="status" id="status"></div>
+      <video id="result" controls></video>
+      <div class="row"><a id="dl" style="display:none"><button>⬇ Скачать видео</button></a></div>
+      <div class="hint">
+        Озвучка использует встроенный синтез речи браузера (Web Speech API), поэтому качество голоса зависит от вашей системы.
+        Браузер не отдаёт этот звук в запись напрямую, поэтому для видео со звуком отметьте галочку:
+        в диалоге выберите <b>текущую вкладку</b> и включите «Поделиться звуком вкладки» (Chrome/Edge).
+        Без галочки видео запишется без звука.
+        Для студийных голосов подключите ElevenLabs или OpenAI TTS на сервере.
+      </div>
+    </div>
+  </div>
 </div>
-<div class="brand">StartUp <span>—</span> Brawl Stars</div>
-<div id="app" class="card"><h1>Загрузка…</h1></div>
-<button class="sup hidden" id="sup"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg><i class="bdg hidden" id="supbdg"></i></button>
-<nav id="nav" class="hidden">
-  <button data-t="profile"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Профиль</button>
-  <button data-t="matches"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Матчи</button>
-  <button data-t="top"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0V4z"/><path d="M8 6H4v1a4 4 0 0 0 4 4M16 6h4v1a4 4 0 0 1-4 4"/><path d="M12 13v4M10 17h4M8 21h8"/></svg>Топ</button>
-  <button data-t="chat"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1.1-4.6A8 8 0 1 1 21 12z"/></svg>Чат<i class="bdg hidden" id="chatbdg"></i></button>
-  <button data-t="admin" id="navadmin" class="hidden"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></svg>Админ<i class="bdg hidden" id="admbdg"></i></button>
-  <button data-t="missions"><svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9L12 3z"/></svg>Миссии</button>
-</nav>
-<script src="app.js"></script>
+
+<input type="file" id="fileInput" accept="image/*" hidden>
+
+<script>
+const $ = s => document.querySelector(s);
+const cv = $('#cv'), ctx = cv.getContext('2d');
+let scenes = [{img:null,text:''},{img:null,text:''}];
+let voices = [], stopFlag = false, running = false, pickIndex = -1;
+
+/* ---------- Голоса ---------- */
+function loadVoices(){
+  voices = speechSynthesis.getVoices();
+  const sel = $('#voice');
+  const ru = voices.filter(v => v.lang.toLowerCase().startsWith('ru'));
+  const list = ru.length ? ru.concat(voices.filter(v => !ru.includes(v))) : voices;
+  sel.innerHTML = list.map(v => `<option value="${v.name}">${v.name} (${v.lang})</option>`).join('');
+  if(!list.length) sel.innerHTML = '<option>Голоса не найдены</option>';
+}
+speechSynthesis.onvoiceschanged = loadVoices; loadVoices();
+$('#rate').oninput = e => $('#rateVal').textContent = (+e.target.value).toFixed(1);
+
+/* ---------- Интерфейс сцен ---------- */
+function renderScenes(){
+  const box = $('#scenes'); box.innerHTML = '';
+  scenes.forEach((s,i) => {
+    const d = document.createElement('div'); d.className = 'scene';
+    const th = document.createElement('div'); th.className = 'thumb';
+    if(s.img){ const im = document.createElement('img'); im.src = s.img.src; th.appendChild(im); }
+    else th.textContent = 'Нажмите, чтобы загрузить картинку';
+    th.onclick = () => { pickIndex = i; $('#fileInput').click(); };
+    const right = document.createElement('div');
+    const ta = document.createElement('textarea');
+    ta.placeholder = `Текст сцены ${i+1}: что будет озвучено`;
+    ta.value = s.text;
+    ta.oninput = () => { s.text = ta.value; drawIdle(); };
+    const row = document.createElement('div'); row.className = 'row';
+    const del = document.createElement('button'); del.className = 'ghost'; del.textContent = 'Удалить';
+    del.onclick = () => { if(scenes.length > 1){ scenes.splice(i,1); renderScenes(); drawIdle(); } };
+    const up = document.createElement('button'); up.className = 'ghost'; up.textContent = '↑';
+    up.onclick = () => { if(i > 0){ [scenes[i-1],scenes[i]] = [scenes[i],scenes[i-1]]; renderScenes(); } };
+    const dn = document.createElement('button'); dn.className = 'ghost'; dn.textContent = '↓';
+    dn.onclick = () => { if(i < scenes.length-1){ [scenes[i+1],scenes[i]] = [scenes[i],scenes[i+1]]; renderScenes(); } };
+    row.append(up, dn, del);
+    right.append(ta, row);
+    d.append(th, right); box.appendChild(d);
+  });
+}
+$('#addScene').onclick = () => { scenes.push({img:null,text:''}); renderScenes(); };
+$('#fileInput').onchange = e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if(!f || pickIndex < 0) return;
+  const im = new Image();
+  im.onload = () => { scenes[pickIndex].img = im; renderScenes(); drawIdle(); };
+  im.src = URL.createObjectURL(f);
+};
+
+/* ---------- Размер холста ---------- */
+function applyFormat(){
+  const [w,h] = $('#format').value.split('x').map(Number);
+  cv.width = w; cv.height = h; drawIdle();
+}
+$('#format').onchange = applyFormat;
+
+/* ---------- Рисование ---------- */
+function drawCover(img, progress, idx, alpha){
+  const W = cv.width, H = cv.height;
+  const zoom = 1 + 0.12 * progress;
+  const base = Math.max(W / img.width, H / img.height) * zoom;
+  const w = img.width * base, h = img.height * base;
+  const dir = idx % 2 ? -1 : 1;
+  const x = (W - w) / 2 + dir * (progress - .5) * (w - W) * 0.5;
+  const y = (H - h) / 2;
+  ctx.globalAlpha = alpha;
+  ctx.drawImage(img, x, y, w, h);
+  ctx.globalAlpha = 1;
+}
+function wrapText(text, maxW){
+  const words = text.split(/\s+/), lines = []; let line = '';
+  for(const w of words){
+    const t = line ? line + ' ' + w : w;
+    if(ctx.measureText(t).width > maxW && line){ lines.push(line); line = w; } else line = t;
+  }
+  if(line) lines.push(line); return lines;
+}
+function drawSubtitle(text){
+  if(!text) return;
+  const W = cv.width, H = cv.height;
+  const fs = Math.round(Math.min(W,H) * 0.05);
+  ctx.font = `600 ${fs}px system-ui, sans-serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const lines = wrapText(text, W * 0.86);
+  const lh = fs * 1.3, bh = lines.length * lh + fs * 0.6;
+  const y0 = H - bh - H * 0.05;
+  ctx.fillStyle = 'rgba(0,0,0,.6)';
+  ctx.fillRect(W * 0.05, y0, W * 0.9, bh);
+  ctx.fillStyle = '#fff';
+  lines.forEach((l,i) => ctx.fillText(l, W/2, y0 + fs*0.3 + lh*(i+.5)));
+}
+function sentences(t){ return (t.match(/[^.!?…]+[.!?…]*/g) || [t]).map(s => s.trim()).filter(Boolean); }
+function subtitleAt(text, p){
+  const s = sentences(text); if(!s.length) return '';
+  const total = s.reduce((a,b) => a + b.length, 0); let acc = 0;
+  for(const x of s){ acc += x.length; if(p * total <= acc) return x; }
+  return s[s.length-1];
+}
+function drawIdle(){
+  if(running) return;
+  ctx.fillStyle = '#000'; ctx.fillRect(0,0,cv.width,cv.height);
+  const s = scenes.find(x => x.img);
+  if(s) drawCover(s.img, 0, 0, 1);
+  else { ctx.fillStyle = '#888'; ctx.font = '28px system-ui'; ctx.textAlign = 'center';
+         ctx.fillText('Добавьте картинки и текст', cv.width/2, cv.height/2); }
+}
+
+/* ---------- Воспроизведение сцены ---------- */
+function estimateDuration(text, rate){
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(3, words / (2.3 * rate));
+}
+function playScene(i, prev){
+  return new Promise(resolve => {
+    const s = scenes[i], rate = +$('#rate').value;
+    const est = estimateDuration(s.text, rate);
+    let speechDone = !s.text.trim(), t0 = performance.now();
+    if(s.text.trim()){
+      const u = new SpeechSynthesisUtterance(s.text);
+      const v = voices.find(v => v.name === $('#voice').value);
+      if(v){ u.voice = v; u.lang = v.lang; } else u.lang = 'ru-RU';
+      u.rate = rate;
+      u.onend = u.onerror = () => speechDone = true;
+      speechSynthesis.speak(u);
+    }
+    function frame(){
+      const t = (performance.now() - t0) / 1000;
+      if(stopFlag){ speechSynthesis.cancel(); return resolve(); }
+      const p = Math.min(1, t / est);
+      ctx.fillStyle = '#000'; ctx.fillRect(0,0,cv.width,cv.height);
+      if(prev && t < 0.6) drawCover(prev, 1, i-1, 1);
+      if(s.img) drawCover(s.img, p, i, prev ? Math.min(1, t/0.6) : 1);
+      if($('#subs').value === '1') drawSubtitle(subtitleAt(s.text, p));
+      const finished = speechDone && t >= Math.min(est, 1.5) ;
+      const hardLimit = t > est * 2 + 8;
+      if(finished || hardLimit){ speechSynthesis.cancel(); setTimeout(resolve, 350); return; }
+      requestAnimationFrame(frame);
+    }
+    frame();
+  });
+}
+async function playAll(){
+  running = true; stopFlag = false;
+  $('#playBtn').disabled = $('#recBtn').disabled = true; $('#stopBtn').disabled = false;
+  for(let i = 0; i < scenes.length && !stopFlag; i++){
+    $('#status').textContent = `Сцена ${i+1} из ${scenes.length}`;
+    await playScene(i, i > 0 ? scenes[i-1].img : null);
+  }
+  running = false;
+  $('#playBtn').disabled = $('#recBtn').disabled = false; $('#stopBtn').disabled = true;
+}
+$('#stopBtn').onclick = () => { stopFlag = true; speechSynthesis.cancel(); };
+
+$('#playBtn').onclick = async () => {
+  if(!scenes.some(s => s.img || s.text.trim())) return alert('Добавьте хотя бы одну сцену');
+  await playAll(); $('#status').textContent = 'Готово'; drawIdle();
+};
+
+/* ---------- Запись видео ---------- */
+$('#recBtn').onclick = async () => {
+  if(!scenes.some(s => s.img || s.text.trim())) return alert('Добавьте хотя бы одну сцену');
+  const stream = cv.captureStream(30);
+  let displayStream = null;
+  if($('#withAudio').checked){
+    try{
+      displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include'
+      });
+      const a = displayStream.getAudioTracks();
+      if(a.length) stream.addTrack(a[0]);
+      else alert('Звук вкладки не выбран: видео запишется без звука. Повторите и включите «Поделиться звуком вкладки».');
+    }catch(e){ alert('Не удалось захватить звук: ' + e.message + '\nВидео запишется без звука.'); }
+  }
+  const mime = ['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m => MediaRecorder.isTypeSupported(m));
+  const rec = new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: 5e6});
+  const chunks = [];
+  rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  rec.onstop = () => {
+    if(displayStream) displayStream.getTracks().forEach(t => t.stop());
+    const blob = new Blob(chunks, {type: 'video/webm'});
+    const url = URL.createObjectURL(blob);
+    const v = $('#result'); v.src = url; v.style.display = 'block';
+    const dl = $('#dl'); dl.href = url; dl.download = 'video.webm'; dl.style.display = 'inline-block';
+    $('#status').textContent = 'Видео готово';
+  };
+  rec.start(200);
+  await playAll();
+  await new Promise(r => setTimeout(r, 300));
+  if(rec.state !== 'inactive') rec.stop();
+  drawIdle();
+};
+
+renderScenes(); applyFormat();
+</script>
 </body>
 </html>
