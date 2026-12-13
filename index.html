@@ -39,6 +39,7 @@ video{width:100%;margin-top:12px;border-radius:10px;display:none}
 .sticky{position:sticky;top:16px;align-self:start}
 details{margin-top:10px;font-size:13px}details ol{padding-left:20px;color:var(--muted)}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.js"></script>
 </head>
 <body>
 <div class="wrap">
@@ -69,6 +70,7 @@ details{margin-top:10px;font-size:13px}details ol{padding-left:20px;color:var(--
   </div>
   <button class="main" id="go">🎬 Создать видео</button>
   <button class="sec" id="live">▶ Только посмотреть (без записи файла)</button>
+  <button class="sec" id="diag">🔧 Проверить связь с сервисами озвучки</button>
 </div>
 <div class="sticky"><div class="card">
   <canvas id="cv" width="720" height="1280"></canvas>
@@ -79,7 +81,7 @@ details{margin-top:10px;font-size:13px}details ol{padding-left:20px;color:var(--
   <a id="dl" style="display:none"><button class="sec">⬇ Скачать видео</button></a>
   <button class="sec" id="share" style="display:none">📤 Сохранить / поделиться</button>
   <details id="plan" hidden><summary>Сцены, придуманные системой</summary><ol id="planList"></ol></details>
-  <div class="hint">Не сворачивайте браузер, пока идёт создание: запись идёт в реальном времени.</div>
+  <div class="hint">Не сворачивайте браузер, пока идёт создание. Если озвучка не появляется, скачайте этот файл и откройте его в Chrome, а не в окне предпросмотра: там внешние запросы часто заблокированы.</div>
 </div></div>
 </div>
 
@@ -224,7 +226,7 @@ function splitStory(text, n){
 }
 
 /* ===== Бесплатная озвучка (без ключей) ===== */
-const dead = new Set();
+const dead = new Set(), errs = {};
 const ttsUrl = (p, t) => { const [k, v] = p.split(':');
   return k == 'se' ? `https://api.streamelements.com/kappa/v2/speech?voice=${v}&text=${encodeURIComponent(t)}`
                    : `https://text.pollinations.ai/${encodeURIComponent(t)}?model=openai-audio&voice=${v}`; };
@@ -248,7 +250,7 @@ async function tts(text, pref){
   for(const p of order){
     try{ const bufs = []; for(const part of parts) bufs.push(await decode(await fetchAudio(ttsUrl(p, part.trim()))));
       return {buf: concat(bufs), used: p}; }
-    catch(e){ dead.add(p); }
+    catch(e){ dead.add(p); errs[p] = (e && e.message) || 'ошибка'; }
   }
   return null;
 }
@@ -258,7 +260,7 @@ const setP = (v, m) => { $('#bar').value = v; if(m) $('#status').textContent = m
 function lock(on){ busy = on; $('#go').disabled = $('#live').disabled = on; $('#cancel').hidden = !on; $('#bar').hidden = !on; }
 $('#cancel').onclick = () => { cancelled = true; if(window.speechSynthesis) speechSynthesis.cancel(); };
 
-function playScene(sc, i, dest){
+function playScene(sc, i, dest, vt){
   return new Promise(resolve => {
     const s = sc[i], t0 = performance.now();
     if(s.buf){ const src = audioCtx.createBufferSource(); src.buffer = s.buf; src.connect(dest); src.connect(audioCtx.destination); src.start(audioCtx.currentTime + .4); }
@@ -269,18 +271,75 @@ function playScene(sc, i, dest){
     (function frame(){
       const t = (performance.now() - t0) / 1000;
       if(cancelled || t >= s.dur){ if(window.speechSynthesis) speechSynthesis.cancel(); return resolve(); }
-      drawFrame(sc, i, t); requestAnimationFrame(frame);
+      drawFrame(sc, i, t); if(vt && vt.requestFrame) vt.requestFrame(); requestAnimationFrame(frame);
     })();
   });
+}
+
+/* ===== Быстрая покадровая сборка MP4 (WebCodecs): правильная длительность, звук, не зависит от реального времени ===== */
+const tick = ms => new Promise(r => setTimeout(r, ms));
+async function encodeMp4(sc, total){
+  const W = cv.width, H = cv.height, FPS = 30, SR = 48000, nF = Math.ceil(total * FPS);
+  let vcodec = null;
+  for(const c of ['avc1.640028','avc1.4d0028','avc1.42E028']){
+    try{ const r = await VideoEncoder.isConfigSupported({codec:c, width:W, height:H, bitrate:4e6, framerate:FPS}); if(r.supported){ vcodec = c; break; } }catch(e){} }
+  if(!vcodec) throw new Error('H.264 не поддерживается');
+  let acodec = null;
+  if(window.AudioEncoder && sc.some(s => s.buf))
+    for(const [c, m] of [['mp4a.40.2','aac'],['opus','opus']]){
+      try{ const r = await AudioEncoder.isConfigSupported({codec:c, sampleRate:SR, numberOfChannels:1, bitrate:128000}); if(r.supported){ acodec = [c, m]; break; } }catch(e){} }
+  const target = new Mp4Muxer.ArrayBufferTarget();
+  const muxer = new Mp4Muxer.Muxer({target, video:{codec:'avc', width:W, height:H},
+    ...(acodec ? {audio:{codec:acodec[1], numberOfChannels:1, sampleRate:SR}} : {}), fastStart:'in-memory'});
+  let err = null;
+  const venc = new VideoEncoder({output:(c, m) => muxer.addVideoChunk(c, m), error:e => err = e});
+  venc.configure({codec:vcodec, width:W, height:H, bitrate:4e6, framerate:FPS});
+  const starts = []; let acc = 0; sc.forEach(s => { starts.push(acc); acc += s.dur; });
+  let i = 0;
+  for(let f = 0; f < nF; f++){
+    const T = f / FPS; while(i < sc.length - 1 && T >= starts[i + 1]) i++;
+    drawFrame(sc, i, Math.min(T - starts[i], sc[i].dur - .001));
+    const vf = new VideoFrame(cv, {timestamp:Math.round(f * 1e6 / FPS), duration:Math.round(1e6 / FPS)});
+    venc.encode(vf, {keyFrame: f % 60 == 0}); vf.close();
+    if(err) throw err; if(cancelled) throw new Error('cancel');
+    if(f % 6 == 0) setP(40 + Math.round(f / nF * 52), `Собираю видео: ${Math.round(f / nF * 100)}%`);
+    while(venc.encodeQueueSize > 8) await tick(4);
+    if(f % 8 == 0) await tick(0);
+  }
+  await venc.flush(); if(err) throw err;
+  if(acodec){
+    setP(94, 'Добавляю озвучку…');
+    const off = new OfflineAudioContext(1, Math.ceil(total * SR), SR);
+    sc.forEach((s, k) => { if(s.buf){ const src = off.createBufferSource(); src.buffer = s.buf; src.connect(off.destination); src.start(starts[k] + .4); } });
+    const data = (await off.startRendering()).getChannelData(0);
+    const aenc = new AudioEncoder({output:(c, m) => muxer.addAudioChunk(c, m), error:e => err = e});
+    aenc.configure({codec:acodec[0], sampleRate:SR, numberOfChannels:1, bitrate:128000});
+    for(let o = 0; o < data.length; o += 4800){
+      const part = data.slice(o, o + 4800);
+      const ad = new AudioData({format:'f32-planar', sampleRate:SR, numberOfFrames:part.length, numberOfChannels:1, timestamp:Math.round(o * 1e6 / SR), data:part});
+      aenc.encode(ad); ad.close(); if((o / 4800) % 20 == 0) await tick(0);
+    }
+    await aenc.flush(); if(err) throw err;
+  }
+  muxer.finalize();
+  return new Blob([target.buffer], {type:'video/mp4'});
+}
+
+function showResult(blob, ext){
+  const url = URL.createObjectURL(blob), v = $('#result'); v.src = url; v.style.display = 'block';
+  v.onloadedmetadata = () => { if(v.duration === Infinity){ v.currentTime = 1e101; v.ontimeupdate = () => { v.ontimeupdate = null; v.currentTime = 0; }; } };
+  const dl = $('#dl'); dl.href = url; dl.download = 'video.' + ext; dl.style.display = 'block';
+  try{ resultFile = new File([blob], 'video.' + ext, {type: blob.type}); if(navigator.canShare && navigator.canShare({files:[resultFile]})) $('#share').style.display = 'block'; }catch(_){}
 }
 
 async function run(record){
   const story = $('#story').value.trim();
   if(!items.length) return alert('Сначала выберите хотя бы одну картинку.');
   if(!story) return alert('Вставьте сюжет.');
-  if(record && !(cv.captureStream && window.MediaRecorder)) return alert('Этот браузер не умеет записывать видео. Попробуйте Chrome или Safari последней версии, либо кнопку «Только посмотреть».');
-  cancelled = false; resultFile = null; dead.clear();
-  ['#result','#dl','#share','#plan'].forEach(s => { const e = $(s); e.style.display = 'none'; });
+  const useWC = record && !!(window.VideoEncoder && window.VideoFrame && window.Mp4Muxer);
+  if(record && !useWC && !(cv.captureStream && window.MediaRecorder)) return alert('Этот браузер не умеет создавать видео. Откройте файл в свежем Chrome.');
+  cancelled = false; resultFile = null; dead.clear(); for(const k in errs) delete errs[k];
+  ['#result','#dl','#share','#plan'].forEach(s => { $(s).style.display = 'none'; });
   const D = +$('#dur').value, n = items.length, pref = $('#voice').value;
   audioCtx = new (window.AudioContext || window.webkitAudioContext)(); await audioCtx.resume();
   const dest = audioCtx.createMediaStreamDestination();
@@ -308,39 +367,53 @@ async function run(record){
       if(pref != 'sys'){ const r = await tts(sc[k].text, pref); if(r){ sc[k].buf = r.buf; usedFree++; } }
       if(cancelled) throw new Error('cancel');
       const words = sc[k].text.split(/\s+/).length;
-      sc[k].dur = Math.max(minDur, (sc[k].buf ? sc[k].buf.duration : words / 2 ) + 1.4);
+      sc[k].dur = Math.max(minDur, (sc[k].buf ? sc[k].buf.duration : words / 2) + 1.4);
     }
-    if(usedFree < S) note += pref == 'sys' ? 'Голос телефона слышен только при просмотре, в файл он не записывается. ' : `Онлайн-озвучка недоступна для ${S - usedFree} сцен(ы): они без звука в файле. `;
-
-    let rec = null, mime = '', stopped = null; const chunks = [];
-    if(record){
-      const stream = cv.captureStream(30); stream.addTrack(dest.stream.getAudioTracks()[0]);
-      const mimes = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
-      mime = mimes.find(m => MediaRecorder.isTypeSupported(m)) || '';
-      rec = new MediaRecorder(stream, mime ? {mimeType: mime, videoBitsPerSecond: 4e6} : {});
-      mime = rec.mimeType || mime || 'video/webm';
-      rec.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
-      stopped = new Promise(r => rec.onstop = r); rec.start(200);
+    if(usedFree < S){
+      if(pref == 'sys') note += 'Голос телефона слышен только при просмотре, в файл он не записывается. ';
+      else note += `Онлайн-озвучка недоступна для ${S - usedFree} сцен (${Object.entries(errs).map(([k, v]) => k.split(':')[1] + ': ' + v).join('; ')}). Скорее всего, сеть заблокирована в этом окне: скачайте файл и откройте его в Chrome, затем нажмите «Проверить связь». `;
     }
-    for(let i = 0; i < S && !cancelled; i++){
-      setP(40 + Math.round(i / S * 60), `${record ? 'Записываю' : 'Показываю'} сцену ${i+1} из ${S}…`);
-      await playScene(sc, i, dest);
-    }
-    await new Promise(r => setTimeout(r, 300));
     const total = Math.round(sc.reduce((a, s) => a + s.dur, 0));
-    if(record){
-      rec.stop(); await stopped; if(cancelled) throw new Error('cancel');
-      const bm = mime.split(';')[0], ext = bm.includes('mp4') ? 'mp4' : 'webm';
-      const blob = new Blob(chunks, {type: bm}), url = URL.createObjectURL(blob);
-      const v = $('#result'); v.src = url; v.style.display = 'block';
-      const dl = $('#dl'); dl.href = url; dl.download = `video.${ext}`; dl.style.display = 'block';
-      try{ resultFile = new File([blob], `video.${ext}`, {type: bm}); if(navigator.canShare && navigator.canShare({files: [resultFile]})) $('#share').style.display = 'block'; }catch(_){}
-      setP(100, `Видео готово: ${total} сек, ${S} сцен. ` + note);
-    } else if(cancelled) throw new Error('cancel');
-    else setP(100, 'Просмотр завершён. ' + note);
+    let done = false;
+
+    if(useWC){
+      try{ showResult(await encodeMp4(sc, total), 'mp4'); done = true; }
+      catch(e){ if(e.message == 'cancel') throw e; note += `Быстрая сборка не удалась (${e.message}), запись в реальном времени. `; }
+    }
+    if(!done && record){
+      if(!(cv.captureStream && window.MediaRecorder)) throw new Error('браузер не умеет записывать видео');
+      let stream = cv.captureStream(0), vt = stream.getVideoTracks()[0];
+      if(!vt || !vt.requestFrame){ stream = cv.captureStream(30); vt = null; }
+      stream.addTrack(dest.stream.getAudioTracks()[0]);
+      const mimes = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'];
+      let mime = mimes.find(m => MediaRecorder.isTypeSupported(m)) || '';
+      const rec = new MediaRecorder(stream, mime ? {mimeType: mime, videoBitsPerSecond: 4e6} : {});
+      mime = rec.mimeType || mime || 'video/webm';
+      const chunks = []; rec.ondataavailable = e => e.data && e.data.size && chunks.push(e.data);
+      const stopped = new Promise(r => rec.onstop = r); rec.start(500);
+      for(let i = 0; i < S && !cancelled; i++){ setP(40 + Math.round(i / S * 60), `Записываю сцену ${i+1} из ${S}…`); await playScene(sc, i, dest, vt); }
+      await tick(400); rec.stop(); await stopped; if(cancelled) throw new Error('cancel');
+      const bm = mime.split(';')[0]; showResult(new Blob(chunks, {type: bm}), bm.includes('mp4') ? 'mp4' : 'webm'); done = true;
+    }
+    if(!record){
+      for(let i = 0; i < S && !cancelled; i++){ setP(40 + Math.round(i / S * 60), `Показываю сцену ${i+1} из ${S}…`); await playScene(sc, i, dest, null); }
+      if(cancelled) throw new Error('cancel');
+      setP(100, 'Просмотр завершён. ' + note);
+    } else setP(100, `Видео готово: ${total} сек, ${S} сцен. ` + note);
   }catch(e){ $('#status').textContent = e.message == 'cancel' ? 'Отменено.' : 'Ошибка: ' + e.message; }
   finally{ if(wake) try{ wake.release(); }catch(_){} try{ audioCtx.close(); }catch(_){} lock(false); drawIdle(); }
 }
+
+async function diag(){
+  $('#status').textContent = 'Проверяю…'; const out = [];
+  for(const [name, url] of [['Озвучка Татьяна', ttsUrl('se:Tatyana', 'Привет')], ['Озвучка Nova', ttsUrl('pl:nova', 'Привет')], ['ИИ-сценарист', 'https://text.pollinations.ai/Hello']]){
+    try{ const r = await fetch(url); out.push(`${name}: ${r.ok ? 'работает' : 'ошибка ' + r.status}`); }
+    catch(e){ out.push(`${name}: недоступно (${e.message})`); }
+  }
+  out.push('Сборка MP4 на устройстве: ' + (window.VideoEncoder && window.Mp4Muxer ? 'поддерживается' : 'нет (будет запись в реальном времени)'));
+  $('#status').textContent = out.join(' | ');
+}
+$('#diag').onclick = diag;
 $('#go').onclick = () => run(true);
 $('#live').onclick = () => run(false);
 $('#share').onclick = async () => { try{ await navigator.share({files: [resultFile], title: 'Моё видео'}); }catch(_){} };
